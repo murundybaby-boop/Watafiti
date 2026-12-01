@@ -1,4 +1,6 @@
--- WATAFITI Salary Calculator: run this script once in Supabase SQL Editor.
+-- WATAFITI Salary Calculator setup
+-- Safe to run more than once. Existing salary records are preserved.
+
 create table if not exists public.salary_records (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -20,32 +22,12 @@ create table if not exists public.salary_records (
   constraint salary_records_user_month_unique unique (user_id, pay_month)
 );
 
-alter table public.salary_records drop constraint if exists salary_records_pay_month_check;
-alter table public.salary_records add constraint salary_records_pay_month_check check (pay_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])
+alter table public.salary_records
+  drop constraint if exists salary_records_pay_month_check;
 
-drop policy if exists "Users can read own salary records" on public.salary_records;
-create policy "Users can read own salary records"
-  on public.salary_records for select to authenticated
-  using (auth.uid() = user_id);
-
-drop policy if exists "Users can insert own salary records" on public.salary_records;
-create policy "Users can insert own salary records"
-  on public.salary_records for insert to authenticated
-  with check (auth.uid() = user_id);
-
-drop policy if exists "Users can update own salary records" on public.salary_records;
-create policy "Users can update own salary records"
-  on public.salary_records for update to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-
-drop policy if exists "Users can delete own salary records" on public.salary_records;
-create policy "Users can delete own salary records"
-  on public.salary_records for delete to authenticated
-  using (auth.uid() = user_id);
-
-grant select, insert, update, delete on public.salary_records to authenticated;
-);
+alter table public.salary_records
+  add constraint salary_records_pay_month_check
+  check (pay_month ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
 
 alter table public.salary_records enable row level security;
 
