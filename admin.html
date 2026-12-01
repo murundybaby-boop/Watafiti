@@ -170,9 +170,8 @@ label{display:block;margin:8px 0 14px}button{border:0;background:linear-gradient
 <img id="salaryJobCardPreview" alt="Muonekano wa Job Card" style="display:none;max-width:100%;max-height:320px;object-fit:contain;margin:12px 0;border-radius:10px">
 <div class="btn-row"><button id="readSalaryJobCardBtn" type="button" class="gold" disabled>🔎 Soma Job Card</button><button id="clearSalaryJobCardBtn" type="button" class="secondary">Ondoa picha</button></div>
 <p id="salaryOcrStatus" role="status" aria-live="polite" class="hint"></p>
-<label>Maandishi yaliyosomwa (yahakiki / rekebisha hapa)<textarea id="salaryOcrText" rows="5" placeholder="Maandishi yatatokea hapa baada ya kusoma picha..."></textarea></label>
-<button id="applySalaryOcrBtn" type="button" class="secondary" disabled>✓ Tumia siku na overtime zilizotambuliwa</button>
-<p class="hint">Kumbuka: OCR ni msaada tu. Linganisha na Job Card halisi kabla ya kuhifadhi mshahara.</p>
+<label>Maandishi yaliyosomwa (marejeo tu — hakiki kwa Job Card)<textarea id="salaryOcrText" rows="5" placeholder="Maandishi yatatokea hapa baada ya kusoma picha..."></textarea></label>
+<p class="hint"><strong>Usomaji wa namba za mkono hauaminiki vya kutosha.</strong> OCR itaonyesha maandishi tu; haitabadilisha siku au overtime moja kwa moja. Ingiza hesabu kwa mkono au tumia Kumbukumbu za kazi za kila siku.</p>
 </div>
 <form id="salaryForm">
 <div class="row">
@@ -314,7 +313,7 @@ function clearSalaryJobCard(){
  if(salaryJobCardObjectUrl)URL.revokeObjectURL(salaryJobCardObjectUrl);
  salaryJobCardObjectUrl="";salaryJobCardFile=null;el("salaryJobCardCamera").value="";el("salaryJobCardGallery").value="";
  el("salaryJobCardPreview").removeAttribute("src");el("salaryJobCardPreview").style.display="none";el("salaryOcrText").value="";
- el("applySalaryOcrBtn").disabled=true;el("readSalaryJobCardBtn").disabled=true;el("salaryOcrStatus").textContent="";
+ el("readSalaryJobCardBtn").disabled=true;el("salaryOcrStatus").textContent="";
 }
 function extractSalaryJobCardValues(text){
  const lines=String(text||"").replace(/,/g,"").replace(/[|]/g,"I").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -423,7 +422,7 @@ function acceptSalaryJobCard(file){
  if(file.size>12*1024*1024){el("salaryOcrStatus").textContent="Picha imezidi MB 12. Chagua picha ndogo.";return;}
  if(salaryJobCardObjectUrl)URL.revokeObjectURL(salaryJobCardObjectUrl);
  salaryJobCardFile=file;salaryJobCardObjectUrl=URL.createObjectURL(file);el("salaryJobCardPreview").src=salaryJobCardObjectUrl;
- el("salaryJobCardPreview").style.display="block";el("salaryOcrText").value="";el("applySalaryOcrBtn").disabled=true;el("readSalaryJobCardBtn").disabled=false;
+ el("salaryJobCardPreview").style.display="block";el("salaryOcrText").value="";el("readSalaryJobCardBtn").disabled=false;
  el("salaryOcrStatus").textContent="Picha imechaguliwa. Hakikisha karatasi yote inaonekana.";
 }
 el("salaryJobCardCameraBtn").addEventListener("click",()=>el("salaryJobCardCamera").click());
@@ -456,18 +455,9 @@ el("readSalaryJobCardBtn").addEventListener("click",async()=>{
    const original=await T.recognize(file,"eng",opts);if(original.data&&(!result.data||Number(original.data.confidence)>Number(result.data.confidence)))result=original;
   }
   const found=(result.data&&result.data.text)||"",confidence=Math.round(Number(result.data&&result.data.confidence)||0);
-  el("salaryOcrText").value=found;el("applySalaryOcrBtn").disabled=!found.trim();
-  el("salaryOcrStatus").textContent=found.trim()?"Usomaji umekamilika. Uhakika wa OCR: "+confidence+"%. Hakiki namba zote kwenye picha kabla ya kutumia.":"Hakuna maandishi yaliyosomeka. Jaribu picha iliyo karibu na yenye mwanga.";
+  el("salaryOcrText").value=found;
+  el("salaryOcrStatus").textContent=found.trim()?"Maandishi yamesomwa (uhakika wa OCR: "+confidence+"%), lakini OCR haitahamisha namba moja kwa moja.":"Hakuna maandishi yaliyosomeka. Jaribu picha iliyo karibu na yenye mwanga.";
  }catch(e){el("salaryOcrStatus").textContent="Imeshindikana kusoma picha: "+e.message;}finally{btn.disabled=false;}
-});
-el("salaryOcrText").addEventListener("input",()=>{el("applySalaryOcrBtn").disabled=!el("salaryOcrText").value.trim();});
-el("applySalaryOcrBtn").addEventListener("click",()=>{
- const v=extractSalaryJobCardValues(el("salaryOcrText").value);let used=[];
- if(v.normal!==null){el("salaryNormalDays").value=String(v.normal);used.push("siku kawaida "+v.normal);}
- if(v.double!==null){el("salaryDoubleDays").value=String(v.double);used.push("double "+v.double);}
- if(v.overtime!==null){el("salaryOvertimeHours").value=String(v.overtime);used.push("overtime "+v.overtime+" saa");}
- calculateSalary();
- el("salaryOcrStatus").textContent=used.length?"Zimejazwa: "+used.join(", ")+". Hakiki na linganisha na Job Card.": "Siku au overtime hazikutambuliwa kwa uhakika. Jaza sehemu hizo kwa mkono ukitumia Job Card.";
 });
 salaryFields.forEach(id=>el(id).addEventListener("input",calculateSalary));
 el("salaryForm").addEventListener("submit",async event=>{event.preventDefault();const btn=el("saveSalaryBtn");const payload=salaryPayload();if(!payload.pay_month){salaryStatus("Chagua mwezi wa malipo.",true);return;}const daysInMonth=new Date(Number(payload.pay_month.slice(0,4)),Number(payload.pay_month.slice(5,7)),0).getDate();if(payload.normal_days+payload.double_days>daysInMonth){salaryStatus("Jumla ya siku za kawaida na double imezidi siku za mwezi ("+daysInMonth+").",true);return;}if(payload.daily_rate<=0){salaryStatus("Weka malipo ya siku yaliyo zaidi ya sifuri.",true);return;}if(payload.hours_per_day<=0||payload.hours_per_day>24){salaryStatus("Saa za kawaida kwa siku ziwe kati ya 1 na 24.",true);return;}if(payload.nssf_rate>100){salaryStatus("NSSF haiwezi kuzidi asilimia 100.",true);return;}if(payload.overtime_multiplier<=0||payload.overtime_multiplier>5){salaryStatus("Kiwango cha overtime hakiko sahihi.",true);return;}if(payload.net<0){salaryStatus("Makato yamezidi Gross. Hakiki makato kabla ya kuhifadhi.",true);return;}btn.disabled=true;salaryStatus("Inahifadhi rekodi...",false);try{await api("/rest/v1/salary_records?on_conflict=user_id,pay_month",{method:"POST",headers:headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify(payload)});salaryStatus("Hesabu ya "+payload.pay_month+" imehifadhiwa.",false);await loadSalaryHistory();}catch(e){salaryStatus("Imeshindikana kuhifadhi. Hakikisha umeendesha SQL ya salary_records kwenye Supabase. "+e.message,true);}finally{btn.disabled=false;}});
