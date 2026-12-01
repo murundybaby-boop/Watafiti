@@ -173,6 +173,14 @@ label{display:block;margin:8px 0 14px}button{border:0;background:linear-gradient
 <label>Maandishi yaliyosomwa (marejeo tu — hakiki kwa Job Card)<textarea id="salaryOcrText" rows="5" placeholder="Maandishi yatatokea hapa baada ya kusoma picha..."></textarea></label>
 <p class="hint"><strong>Usomaji wa namba za mkono hauaminiki vya kutosha.</strong> OCR itaonyesha maandishi tu; haitabadilisha siku au overtime moja kwa moja. Ingiza hesabu kwa mkono au tumia Kumbukumbu za kazi za kila siku.</p>
 </div>
+<div class="stat-card" style="margin:16px 0">
+<h3>🧾 Jedwali la kuhakiki Job Card na kupata hesabu</h3>
+<p class="hint">Baada ya kupakia picha, linganisha kila mstari na Job Card. Hakiki aina ya siku na overtime; kisha bonyeza hesabu. Siku za Jumapili huwekwa Double kama mwanzo, unaweza kuzibadilisha.</p>
+<div class="btn-row"><button id="buildJobCardReviewBtn" type="button" class="gold">Tengeneza jedwali la mwezi</button></div>
+<div id="jobCardReviewStatus" class="hint" role="status" aria-live="polite"></div>
+<div id="jobCardReviewTable"></div>
+<div class="btn-row"><button id="calculateJobCardReviewBtn" type="button" class="gold" disabled>✓ Hifadhi siku na kokotoa Take Home</button></div>
+</div>
 <form id="salaryForm">
 <div class="row">
 <label>Mwezi wa malipo<input id="salaryMonth" type="month" required></label>
@@ -407,6 +415,42 @@ function applySalaryDailyTotals(){
  el("salaryNormalDays").value=String(normal);el("salaryDoubleDays").value=String(dbl);el("salaryOvertimeHours").value=String(ot);calculateSalary();
  salaryDailyStatus("Jumla imehamishiwa kwenye hesabu: kawaida "+normal+", double "+dbl+", overtime "+ot+" saa. Sasa hifadhi hesabu ya mwezi.",false);
 }
+function buildJobCardReviewTable(){
+ const month=el("salaryMonth").value,host=el("jobCardReviewTable");
+ if(!month){el("jobCardReviewStatus").textContent="Chagua mwezi wa malipo kwanza.";return;}
+ const year=Number(month.slice(0,4)),m=Number(month.slice(5,7)),last=new Date(year,m,0).getDate();
+ const existing=new Map(salaryDailyRecords.map(r=>[r.work_date,r]));
+ let html='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:440px"><thead><tr><th style="text-align:left;padding:8px">Tarehe</th><th style="text-align:left;padding:8px">Aina ya siku</th><th style="text-align:left;padding:8px">OT (saa)</th></tr></thead><tbody>';
+ for(let d=1;d<=last;d++){
+  const date=month+"-"+String(d).padStart(2,"0"),day=new Date(year,m-1,d).getDay(),old=existing.get(date);
+  const type=old?old.work_type:(day===0?"double":"normal"),ot=old?Number(old.overtime_hours)||0:0;
+  html+='<tr style="border-top:1px solid var(--line)"><td style="padding:7px">'+date+'</td><td style="padding:7px"><select data-review-type="'+date+'" style="width:100%"><option value="normal" '+(type==="normal"?"selected":"")+'>Kawaida</option><option value="double" '+(type==="double"?"selected":"")+'>Double</option><option value="off" '+(type==="off"?"selected":"")+'>Mapumziko</option></select></td><td style="padding:7px"><input data-review-ot="'+date+'" type="number" min="0" max="24" step="0.5" value="'+ot+'" style="width:90px"></td></tr>';
+ }
+ html+='</tbody></table></div>';
+ host.innerHTML=html;el("calculateJobCardReviewBtn").disabled=false;
+ el("jobCardReviewStatus").textContent="Jedwali la siku "+last+" limeandaliwa. Hakiki kila tarehe na weka overtime inayoonekana kwenye Job Card.";
+}
+async function calculateFromJobCardReview(){
+ const month=el("salaryMonth").value;if(!month){el("jobCardReviewStatus").textContent="Chagua mwezi kwanza.";return;}
+ const btn=el("calculateJobCardReviewBtn");btn.disabled=true;
+ try{
+  const rows=Array.from(el("jobCardReviewTable").querySelectorAll("[data-review-type]")),payload=[];
+  for(const select of rows){
+   const date=select.getAttribute("data-review-type"),otInput=el("jobCardReviewTable").querySelector('[data-review-ot="'+date+'"]');
+   const ot=Number(otInput.value);
+   if(!Number.isFinite(ot)||ot<0||ot>24)throw new Error("Overtime ya "+date+" si sahihi (weka 0 hadi 24).");
+   payload.push({user_id:user.id,work_date:date,work_type:select.value,overtime_hours:ot,notes:"Imehakikiwa kupitia jedwali la Job Card"});
+  }
+  if(!payload.length)throw new Error("Jedwali halina siku.");
+  el("jobCardReviewStatus").textContent="Inahifadhi siku na kuhesabu...";
+  await api("/rest/v1/salary_daily_entries?on_conflict=user_id,work_date",{method:"POST",headers:headers({"Content-Type":"application/json","Prefer":"resolution=merge-duplicates,return=minimal"}),body:JSON.stringify(payload)});
+  await loadSalaryDailyEntries();
+  const normal=payload.filter(x=>x.work_type==="normal").length,dbl=payload.filter(x=>x.work_type==="double").length,ot=payload.reduce((n,x)=>n+x.overtime_hours,0);
+  el("salaryNormalDays").value=String(normal);el("salaryDoubleDays").value=String(dbl);el("salaryOvertimeHours").value=String(ot);
+  calculateSalary();
+  el("jobCardReviewStatus").textContent="Hesabu imekamilika na kumbukumbu za siku zimehifadhiwa. Kawaida: "+normal+"; Double: "+dbl+"; Mapumziko: "+payload.filter(x=>x.work_type==="off").length+"; Overtime: "+ot+" saa. Angalia Take Home hapo juu, kisha hifadhi hesabu ya mwezi.";
+ }catch(e){el("jobCardReviewStatus").textContent="Hitilafu: "+e.message;}finally{btn.disabled=false;}
+}
 function exportSalaryDailyEntries(){
  if(!salaryDailyRecords.length){salaryDailyStatus("Hakuna kumbukumbu za siku za kupakua.",true);return;}
  const cols=[["Tarehe","work_date"],["Aina ya siku","work_type"],["Overtime saa","overtime_hours"],["Maelezo","notes"]];
@@ -468,6 +512,8 @@ el("salaryMonth").addEventListener("change",()=>{calculateSalary();setSalaryDail
 el("salaryDailyForm").addEventListener("submit",saveSalaryDailyEntry);
 el("resetSalaryDailyBtn").addEventListener("click",resetSalaryDailyForm);
 el("refreshSalaryDailyBtn").addEventListener("click",loadSalaryDailyEntries);
+el("buildJobCardReviewBtn").addEventListener("click",async()=>{await loadSalaryDailyEntries();buildJobCardReviewTable();});
+el("calculateJobCardReviewBtn").addEventListener("click",calculateFromJobCardReview);
 el("applySalaryDailyTotalsBtn").addEventListener("click",applySalaryDailyTotals);
 el("exportSalaryDailyBtn").addEventListener("click",exportSalaryDailyEntries);
 resetSalaryForm();
