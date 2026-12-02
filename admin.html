@@ -236,6 +236,15 @@ label{display:block;margin:8px 0 14px}button{border:0;background:linear-gradient
 <h3>Historia ya mishahara</h3><p class="hint">Unaweza kufungua rekodi ya mwezi, kuibadilisha au kuifuta.</p>
 <div id="salaryHistory" class="article-list"><p class="empty">Inapakia historia...</p></div>
 </section>
+<section class="panel hidden" id="salaryAccountsPanel">
+<div class="topline"><div><h2>👥 Usimamizi wa akaunti za kikokotoo</h2><p class="hint">Idhinisha, kataza au simamisha akaunti. Hapa huonyeshwa taarifa za akaunti tu, si mishahara ya watumiaji.</p></div><button type="button" class="secondary" id="refreshSalaryAccounts">↻ Sasisha</button></div>
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-label">Akaunti zote</div><div class="stat-value" id="salaryAccountTotal">—</div></div>
+<div class="stat-card"><div class="stat-label">Zilizoidhinishwa</div><div class="stat-value" id="salaryAccountApproved">—</div></div>
+<div class="stat-card"><div class="stat-label">Zinazosubiri</div><div class="stat-value" id="salaryAccountPending">—</div></div>
+<div class="stat-card"><div class="stat-label">Zilizosimamishwa</div><div class="stat-value" id="salaryAccountSuspended">—</div></div>
+</div><p id="salaryAccountsStatus" class="hint" role="status"></p><div id="salaryAccountsList" class="article-list">Bonyeza Sasisha kuangalia akaunti.</div>
+</section>
 </main>
 <script>
 (function(){
@@ -827,6 +836,38 @@ await loadArticles();
 finally{btn.disabled=false;}
 });
 async function deleteArticle(article){if(!window.confirm('Una uhakika unataka kufuta makala "'+(article.title||"Bila kichwa")+'"? Kitendo hiki hakiwezi kurudishwa.'))return;try{await api("/rest/v1/articles?id=eq."+encodeURIComponent(article.id),{method:"DELETE",headers:headers({"Prefer":"return=minimal"})});message("Makala imefutwa.",false);await loadArticles();}catch(error){message("Imeshindikana kufuta: "+error.message,true);}}
+
+async function loadSalaryAccounts(){
+ const host=el("salaryAccountsList");host.textContent="Inapakia akaunti...";
+ try{
+  const rows=await api("/rest/v1/salary_profiles?select=user_id,email,status,created_at&order=created_at.desc",{headers:headers()})||[];
+  el("salaryAccountTotal").textContent=rows.length;
+  el("salaryAccountApproved").textContent=rows.filter(x=>x.status==="approved").length;
+  el("salaryAccountPending").textContent=rows.filter(x=>x.status==="pending").length;
+  el("salaryAccountSuspended").textContent=rows.filter(x=>x.status==="suspended").length;
+  host.textContent="";
+  if(!rows.length){host.textContent="Bado hakuna akaunti za kikokotoo.";return;}
+  rows.forEach(row=>{
+   const item=document.createElement("article");item.className="article-item";item.style.gridTemplateColumns="1fr";
+   const title=document.createElement("h3");title.textContent=row.email||"Barua pepe haipo";
+   const status=document.createElement("p");status.textContent="Hali: "+row.status+" · Tarehe: "+new Date(row.created_at).toLocaleDateString("sw-TZ");
+   const actions=document.createElement("div");actions.className="btn-row";
+   [["approved","Idhinisha"],["suspended","Simamisha"],["rejected","Kataa"],["pending","Rudisha kusubiri"]].forEach(([value,label])=>{
+    if(row.status===value)return;
+    const b=document.createElement("button");b.type="button";b.className=value==="approved"?"gold":value==="suspended"||value==="rejected"?"danger":"secondary";b.textContent=label;
+    b.addEventListener("click",async()=>{
+     if(!confirm(label+" akaunti ya "+row.email+"?"))return;b.disabled=true;
+     try{await api("/rest/v1/salary_profiles?user_id=eq."+encodeURIComponent(row.user_id),{method:"PATCH",headers:headers({"Content-Type":"application/json","Prefer":"return=minimal"}),body:JSON.stringify({status:value,updated_at:new Date().toISOString()})});await loadSalaryAccounts();}
+     catch(e){el("salaryAccountsStatus").textContent="Imeshindikana: "+e.message;b.disabled=false;}
+    });actions.appendChild(b);
+   });
+   item.append(title,status,actions);host.append(item);
+  });
+  el("salaryAccountsStatus").textContent="Akaunti zimepakiwa. Msimamizi haoni taarifa za mishahara ya watumiaji.";
+ }catch(e){host.textContent="Imeshindikana kupakia akaunti: "+e.message+" · Hakikisha public-salary-accounts.sql imeendeshwa Supabase.";}
+}
+el("refreshSalaryAccounts").addEventListener("click",loadSalaryAccounts);
+document.querySelector('[data-admin-target="salaryAccountsPanel"]').addEventListener("click",loadSalaryAccounts);
 })();
 </script>
 </body></html>
