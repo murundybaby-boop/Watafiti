@@ -14,7 +14,7 @@
 <div class="card"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap"><div><h2>Kikokotoo chako</h2><p class="muted" id="who"></p></div><button id="logout" class="secondary">Toka</button></div>
 <div class="grid">
 <label>Mwezi<input id="month" type="month" required></label><label>Malipo kwa siku (TSh)<input id="rate" type="number" min="0" value="50000"></label>
-<label>Siku ulizofanya kazi kwa jumla (ikiwemo Jumapili)<input id="workedDays" type="number" min="0" step="1" value="26"></label><label>Jumapili ulizofanya kazi (Double)<input id="workedSundays" type="number" min="0" step="1" value="0"></label>
+<label>Siku ulizofanya kazi kwa jumla (ikiwemo Jumapili)<input id="workedDays" type="number" min="0" step="1" value="0"></label><label>Jumapili ulizofanya kazi (Double)<input id="workedSundays" type="number" min="0" step="1" value="0"></label>
 <label>Saa za kawaida kwa siku<input id="hours" type="number" min="1" max="24" value="8"></label><label>Overtime ya kawaida (masaa)<input id="ot" type="number" min="0" step=".5" value="0"></label><label>Saa za ziada siku za Double (masaa)<input id="doubleOt" type="number" min="0" step=".5" value="0"></label>
 <label>Kiwango cha overtime<select id="mult"><option value="1.5">1.5×</option><option value="2">2×</option><option value="1">1×</option></select></label><label>NSSF (%)<input id="nssfRate" type="number" min="0" max="100" value="10"></label><label>Makato mengine (TSh)<input id="otherDed" type="number" min="0" step="1" value="0"></label>
 </div><div class="stat" id="calendarInfo" style="margin-top:10px">Chagua mwezi kuona siku zake.</div><button id="calc">Kokotoa Take Home</button><button id="save">Hifadhi mwezi</button><p id="msg" role="status"></p>
