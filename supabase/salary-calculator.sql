@@ -59,3 +59,34 @@ grant select, insert, update, delete on public.salary_records to authenticated;
 -- Upgrade existing installations safely: add separate Sunday/double overtime.
 alter table public.salary_records
   add column if not exists double_overtime_hours numeric(8,2) not null default 0 check (double_overtime_hours >= 0);
+
+
+-- Daily attendance records for the salary calculator.
+create table if not exists public.salary_attendance (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  work_date date not null,
+  day_type text not null default 'normal' check (day_type in ('normal','double')),
+  clock_in time not null,
+  clock_out time not null,
+  break_minutes integer not null default 0 check (break_minutes >= 0),
+  standard_hours numeric(5,2) not null default 8 check (standard_hours > 0 and standard_hours <= 24),
+  worked_hours numeric(6,2) not null default 0 check (worked_hours >= 0),
+  overtime_hours numeric(6,2) not null default 0 check (overtime_hours >= 0),
+  double_overtime_hours numeric(6,2) not null default 0 check (double_overtime_hours >= 0),
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint salary_attendance_user_date_unique unique (user_id, work_date)
+);
+
+alter table public.salary_attendance enable row level security;
+drop policy if exists "Users can read own attendance" on public.salary_attendance;
+create policy "Users can read own attendance" on public.salary_attendance for select to authenticated using (auth.uid() = user_id);
+drop policy if exists "Users can insert own attendance" on public.salary_attendance;
+create policy "Users can insert own attendance" on public.salary_attendance for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists "Users can update own attendance" on public.salary_attendance;
+create policy "Users can update own attendance" on public.salary_attendance for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "Users can delete own attendance" on public.salary_attendance;
+create policy "Users can delete own attendance" on public.salary_attendance for delete to authenticated using (auth.uid() = user_id);
+grant select, insert, update, delete on public.salary_attendance to authenticated;
