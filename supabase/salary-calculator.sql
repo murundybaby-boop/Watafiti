@@ -10,6 +10,7 @@ create table if not exists public.salary_records (
   double_days numeric(7,2) not null default 0 check (double_days >= 0),
   hours_per_day numeric(5,2) not null default 8 check (hours_per_day > 0 and hours_per_day <= 24),
   overtime_hours numeric(8,2) not null default 0 check (overtime_hours >= 0),
+  double_overtime_hours numeric(8,2) not null default 0 check (double_overtime_hours >= 0),
   overtime_multiplier numeric(4,2) not null default 1.5 check (overtime_multiplier >= 0),
   nssf_rate numeric(5,2) not null default 10 check (nssf_rate >= 0 and nssf_rate <= 100),
   other_deductions numeric(14,2) not null default 0 check (other_deductions >= 0),
@@ -53,3 +54,8 @@ create policy "Users can delete own salary records"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.salary_records to authenticated;
+
+
+-- Upgrade existing installations safely: add separate Sunday/double overtime.
+alter table public.salary_records
+  add column if not exists double_overtime_hours numeric(8,2) not null default 0 check (double_overtime_hours >= 0);
